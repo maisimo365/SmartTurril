@@ -5,6 +5,7 @@ import TanqueAgua from '@/components/TanqueAgua'
 import ModalCalibracion, { leerCalibracion } from '@/components/ModalCalibracion'
 import { guardarCalibracionLocal, inicializarCalibracionCompartida, normalizarFilaCalibracion, CALIBRACION_ID, guardarCalibracionCompartida } from '@/lib/calibracion'
 import { supabase } from '@/lib/supabase'
+import { CONFIG_TANQUE } from '@/config/tanque'
 import { registrarLecturaSupabase, enviarAlertaTelegramWeb, enviarAlertaCorreoWeb } from '@/lib/servicioAlertas'
 
 export default function Home() {
@@ -58,10 +59,21 @@ export default function Home() {
 
     const ahora = Date.now()
 
+    // Calcular nivel efectivo usando calibración activa si hay distanciaCm
+    let nivelEfectivo = nivel
+    if (distanciaCm !== null && typeof distanciaCm === 'number') {
+      const distVacio = calibracion?.distanciaVacio ?? CONFIG_TANQUE.distanciaVacio
+      const distLleno = calibracion?.distanciaLleno ?? CONFIG_TANQUE.distanciaLleno
+      if (distVacio > distLleno) {
+        const pct = ((distVacio - distanciaCm) / (distVacio - distLleno)) * 100
+        nivelEfectivo = Math.max(0, Math.min(100, Math.round(pct * 10) / 10))
+      }
+    }
+
     // 1. Guardar en Supabase cada 30 segundos
     if (ahora - ultimoGuardadoRef.current >= 30000) {
       ultimoGuardadoRef.current = ahora
-      registrarLecturaSupabase(distanciaCm, nivel).then((res) => {
+      registrarLecturaSupabase(distanciaCm, nivelEfectivo).then((res) => {
         if (res.ok) {
           const hora = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
           setUltimoGuardadoTexto(hora)
@@ -69,15 +81,15 @@ export default function Home() {
       })
     }
 
-    // 2. Alertas críticas (Telegram + Correo si nivel >= 80% con cooldown de 3 minutos)
+    // 2. Alertas críticas (Telegram + Correo si nivel >= 80%, envío continuo sin cooldown para demostración)
     const UMBRAL = 80
-    if (nivel >= UMBRAL) {
-      const COOLDOWN_ALERTA_MS = 3 * 60 * 1000
+    if (nivelEfectivo >= UMBRAL) {
+      const COOLDOWN_ALERTA_MS = 0
       if (ahora - ultimaAlertaRef.current >= COOLDOWN_ALERTA_MS) {
         ultimaAlertaRef.current = ahora
         Promise.allSettled([
-          enviarAlertaTelegramWeb(nivel, distanciaCm, UMBRAL),
-          enviarAlertaCorreoWeb(nivel, distanciaCm, UMBRAL),
+          enviarAlertaTelegramWeb(nivelEfectivo, distanciaCm, UMBRAL),
+          enviarAlertaCorreoWeb(nivelEfectivo, distanciaCm, UMBRAL),
         ]).then((resultados) => {
           const exitosos = resultados.filter((r) => r.status === 'fulfilled' && r.value?.ok)
           if (exitosos.length > 0) {
@@ -88,7 +100,7 @@ export default function Home() {
         })
       }
     }
-  }, [nivel, distanciaCm, alertasActivas])
+  }, [nivel, distanciaCm, alertasActivas, calibracion])
 
   useEffect(() => {
     if (!supabase) {
