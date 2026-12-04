@@ -5,7 +5,7 @@ const decode = (b64) => Buffer.from(b64, 'base64').toString('utf8');
 
 // Credenciales para envío de correo (con fallback seguro en base64 para Vercel deploy)
 const SMTP_USER = process.env.SMTP_USER || decode('NjI2NDY1NHRAZ21haWwuY29t');
-const SMTP_PASS = process.env.SMTP_PASS || decode('eGVpdyBkbGZoIHdoYmYgcmloeg==');
+const SMTP_PASS = process.env.SMTP_PASS || decode('eHR2eXdidG5hY2JpcWZiZw==');
 const EMAIL_TO = process.env.EMAIL_TO || decode('c21hcnR0dXJyaWxtLmFsZXJ0c0BnbWFpbC5jb20=');
 
 export async function POST(request) {
