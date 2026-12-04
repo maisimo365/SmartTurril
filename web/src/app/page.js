@@ -312,7 +312,7 @@ export default function Home() {
           </button>
 
           {/* Lado derecho: Justo por debajo de la luz del broker MQTT */}
-          <div style={styles.subBarRightGroup}>
+          <div style={styles.subBarRightGroup} className="smartturril-subbar-right">
             <button
               id="btn-alertas"
               onClick={toggleAlertas}
@@ -401,9 +401,13 @@ export default function Home() {
           }
         }
         @media (max-width: 600px) {
-          .smartturril-btn-calibrar {
+          .smartturril-btn-calibrar,
+          .smartturril-btn-alertas {
             width: 100% !important;
             justify-content: center !important;
+          }
+          .smartturril-subbar-right {
+            width: 100% !important;
           }
           .smartturril-navbar {
             padding: 8px 14px !important;
