@@ -12,19 +12,28 @@ const TELEGRAM_CHAT_ID = process.env.NEXT_PUBLIC_TELEGRAM_CHAT_ID || process.env
 /**
  * Envía una alerta crítica a Telegram directamente desde la web (CORS habilitado por Telegram)
  */
-export async function enviarAlertaTelegramWeb(nivel, distanciaCm, umbral = 80) {
+export async function enviarAlertaTelegramWeb(nivel, distanciaCm, umbral = 80, tipo = 'alto') {
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
     console.warn('[Alertas Web] Faltan credenciales de Telegram.');
     return { ok: false, error: 'Credenciales incompletas' };
   }
 
+  const esBajo = tipo === 'bajo';
+  const titulo = esBajo
+    ? '🚨 *Alerta de Nivel Bajo - SmartTurril*'
+    : '🚨 *Alerta de Nivel de Tanque - SmartTurril*';
+  const etiquetaUmbral = esBajo ? 'Umbral mínimo' : 'Umbral configurado';
+  const detalle = esBajo
+    ? `⚠️ *Atención:* El tanque está por debajo del ${umbral}%. Considere rellenar.`
+    : '⚠️ *Atención:* El tanque ha superado el nivel seguro. Revise el llenado para evitar rebalses.';
+
   const mensaje =
-    `🚨 *Alerta de Nivel de Tanque - SmartTurril*\n\n` +
+    `${titulo}\n\n` +
     `📍 *Tanque:* smartturril/tanque01\n` +
     `💧 *Nivel actual:* ${nivel}%\n` +
     `📏 *Distancia medida:* ${distanciaCm != null ? distanciaCm.toFixed(1) : 'N/A'} cm\n` +
-    `⚠️ *Umbral configurado:* ${umbral}%\n\n` +
-    `⚠️ *Atención:* El tanque ha superado el nivel seguro. Revise el llenado para evitar rebalses.`;
+    `⚠️ *${etiquetaUmbral}:* ${umbral}%\n\n` +
+    detalle;
 
   try {
     const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
@@ -55,7 +64,7 @@ export async function enviarAlertaTelegramWeb(nivel, distanciaCm, umbral = 80) {
 /**
  * Envía una alerta crítica por correo electrónico mediante la API de Next.js
  */
-export async function enviarAlertaCorreoWeb(nivel, distanciaCm, umbral = 80) {
+export async function enviarAlertaCorreoWeb(nivel, distanciaCm, umbral = 80, tipo = 'alto') {
   try {
     const res = await fetch('/api/alertas/email', {
       method: 'POST',
@@ -64,6 +73,7 @@ export async function enviarAlertaCorreoWeb(nivel, distanciaCm, umbral = 80) {
         nivel,
         distanciaCm,
         umbral,
+        tipo,
         tanqueId: 'smartturril/tanque01',
       }),
     });

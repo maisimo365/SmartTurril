@@ -1,24 +1,26 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <PubSubClient.h>
+#include <Preferences.h>
 
 // 1. Configuración de Pines del Sensor HC-SR04 y LEDs
 const int TRIG_PIN = 5;
 const int ECHO_PIN = 18;
 
-// Pines para los 4 LEDs indicadores (Semáforo de nivel)
-const int LED_ROJO_PIN     = 23; // LED Rojo: 0% a 20% (Crítico Bajo)
-const int LED_AMARILLO_PIN = 19; // LED Amarillo: 21% a 45% (Advertencia / Nivel Bajo)
-const int LED_VERDE_PIN    = 22; // LED Verde: 46% a 80% (Nivel Óptimo / Normal)
-const int LED_AZUL_PIN     = 21; // LED Azul: 81% a 100% (Tanque Lleno / Máximo)
+// Pines para los 4 LEDs indicadores (sincronizados con la interfaz web)
+const int LED_ROJO_PIN     = 23; // LED Rojo: Nivel Crítico Bajo (<= 20% útil)
+const int LED_AMARILLO_PIN = 19; // LED Amarillo: Riesgo de Desborde / Sobrante (> 95%)
+const int LED_VERDE_PIN    = 22; // LED Verde: Nivel Normal
+const int LED_AZUL_PIN     = 21; // LED Azul: Nivel Alto / Crítico Alto (80% a 95%)
 
 // 2. Calibración del Tanque — HU-06
 //    Medir con regla desde el sensor hasta la base interior del contenedor.
 //    DISTANCIA_VACIO_CM : distancia (cm) al fondo cuando el tanque está completamente vacío.
 //    DISTANCIA_LLENO_CM : distancia (cm) al agua en el punto de llenado máximo permitido.
 //                         DEBE ser >= 3–5 cm para respetar el punto ciego del HC-SR04.
-const float DISTANCIA_VACIO_CM = 23.0; // ← Fondo real del prototipo vacío (cm)
-const float DISTANCIA_LLENO_CM = 5.0;   // ← Nivel máximo permitido (mín. 3–5 cm desde el sensor)
+float DISTANCIA_VACIO_CM = 22.3; // ← Fondo real del prototipo vacío (cm)
+float DISTANCIA_LLENO_CM = 3.0;  // ← Nivel máximo permitido (mín. 3–5 cm desde el sensor)
+float ALTURA_GRIFO_CM    = 5.3;  // ← Altura de la toma de salida desde el fondo (cm)
 
 // ============================================================
 // 3. Credenciales de Red y Broker MQTT (AWS)
@@ -28,10 +30,74 @@ const char* WIFI_SSID     = "NOMBRE_DE_TU_HOTSPOT";  // Ej: "Mi Red"
 const char* WIFI_PASSWORD = "CLAVE_DE_TU_HOTSPOT";   // Contraseña del hotspot
 const char* MQTT_BROKER   = "3.133.150.226";          // IP pública de tu servidor AWS
 const int   MQTT_PORT     = 1883;
-const char* MQTT_TOPIC    = "smartturril/tanque01/nivel";
+const char* MQTT_TOPIC        = "smartturril/tanque01/nivel";
+const char* MQTT_CONFIG_TOPIC = "smartturril/tanque01/config";
 
 WiFiClient espClient;
 PubSubClient client(espClient);
+Preferences prefs;
+
+// Extrae un valor numérico de un JSON plano sin librerías externas
+float extraerNumeroJson(const String& json, const char* clave, float valorActual) {
+  String patron = String("\"") + clave + "\":";
+  int idx = json.indexOf(patron);
+  if (idx < 0) return valorActual;
+  int start = idx + patron.length();
+  while (start < (int)json.length() && (json[start] == ' ' || json[start] == '\t')) {
+    start++;
+  }
+  int end = start;
+  while (end < (int)json.length() && (isDigit(json[end]) || json[end] == '.' || json[end] == '-')) {
+    end++;
+  }
+  if (end == start) return valorActual;
+  return json.substring(start, end).toFloat();
+}
+
+void cargarCalibracionLocal() {
+  prefs.begin("smartturril", true);
+  DISTANCIA_VACIO_CM = prefs.getFloat("vacio", DISTANCIA_VACIO_CM);
+  DISTANCIA_LLENO_CM = prefs.getFloat("lleno", DISTANCIA_LLENO_CM);
+  ALTURA_GRIFO_CM    = prefs.getFloat("grifo", ALTURA_GRIFO_CM);
+  prefs.end();
+}
+
+void guardarCalibracionLocal() {
+  prefs.begin("smartturril", false);
+  prefs.putFloat("vacio", DISTANCIA_VACIO_CM);
+  prefs.putFloat("lleno", DISTANCIA_LLENO_CM);
+  prefs.putFloat("grifo", ALTURA_GRIFO_CM);
+  prefs.end();
+}
+
+void onMqttMessage(char* topic, byte* payload, unsigned int length) {
+  if (strcmp(topic, MQTT_CONFIG_TOPIC) != 0) return;
+
+  String json;
+  json.reserve(length + 1);
+  for (unsigned int i = 0; i < length; i++) {
+    json += (char)payload[i];
+  }
+
+  float nuevoVacio = extraerNumeroJson(json, "distanciaVacio", DISTANCIA_VACIO_CM);
+  float nuevoLleno = extraerNumeroJson(json, "distanciaLleno", DISTANCIA_LLENO_CM);
+  float nuevoGrifo = extraerNumeroJson(json, "alturaGrifo", ALTURA_GRIFO_CM);
+
+  if (nuevoVacio > nuevoLleno && nuevoLleno >= 0.0f && nuevoGrifo >= 0.0f && nuevoGrifo < nuevoVacio) {
+    DISTANCIA_VACIO_CM = nuevoVacio;
+    DISTANCIA_LLENO_CM = nuevoLleno;
+    ALTURA_GRIFO_CM    = nuevoGrifo;
+    guardarCalibracionLocal();
+
+    Serial.print("[CONFIG] Calibración sincronizada desde web -> Vacio: ");
+    Serial.print(DISTANCIA_VACIO_CM, 1);
+    Serial.print(" cm | Lleno: ");
+    Serial.print(DISTANCIA_LLENO_CM, 1);
+    Serial.print(" cm | Grifo: ");
+    Serial.print(ALTURA_GRIFO_CM, 1);
+    Serial.println(" cm");
+  }
+}
 
 // Función para conectar a la red WiFi
 void setupWiFi() {
@@ -76,6 +142,9 @@ void reconnectMQTT() {
 
     if (client.connect(clientId.c_str())) {
       Serial.println("¡CONECTADO al broker MQTT!");
+      client.subscribe(MQTT_CONFIG_TOPIC);
+      Serial.print("Suscrito a configuración: ");
+      Serial.println(MQTT_CONFIG_TOPIC);
     } else {
       Serial.print("[ERROR] rc=");
       Serial.print(client.state());
@@ -153,26 +222,38 @@ int calcularNivel(float distancia) {
   return (int)round(porcentaje);
 }
 
-// Función para controlar los 4 LEDs según el nivel de agua (Propuesta 1: Semáforo de 4 Estados)
-void actualizarLeds(int nivel) {
+// Función para calcular porcentaje útil por encima del grifo
+int calcularNivelUtil(float distancia) {
+  float alturaAguaDesdeBase = max(0.0f, DISTANCIA_VACIO_CM - distancia);
+  float alturaUtilTotal = max(1.0f, DISTANCIA_VACIO_CM - ALTURA_GRIFO_CM);
+  if (alturaAguaDesdeBase <= ALTURA_GRIFO_CM) {
+    return 0;
+  }
+  float pctUtil = ((alturaAguaDesdeBase - ALTURA_GRIFO_CM) / alturaUtilTotal) * 100.0;
+  pctUtil = constrain(pctUtil, 0.0, 100.0);
+  return (int)round(pctUtil);
+}
+
+// Función para controlar los 4 LEDs sincronizados con los colores de la web
+void actualizarLeds(int nivel, int nivelUtil) {
   // Apagar todos primero para garantizar que solo uno esté encendido
   digitalWrite(LED_ROJO_PIN, LOW);
   digitalWrite(LED_AMARILLO_PIN, LOW);
   digitalWrite(LED_VERDE_PIN, LOW);
   digitalWrite(LED_AZUL_PIN, LOW);
 
-  if (nivel <= 20) {
-    // 0% a 20%: Crítico Bajo / Vacío (Rojo)
-    digitalWrite(LED_ROJO_PIN, HIGH);
-  } else if (nivel <= 45) {
-    // 21% a 45%: Nivel Bajo / Advertencia (Amarillo)
+  if (nivel > 95) {
+    // > 95%: Riesgo de Desborde / Sobrante (Amarillo)
     digitalWrite(LED_AMARILLO_PIN, HIGH);
-  } else if (nivel <= 80) {
-    // 46% a 80%: Nivel Óptimo / Normal (Verde)
-    digitalWrite(LED_VERDE_PIN, HIGH);
-  } else {
-    // 81% a 100%: Tanque Lleno / Máximo (Azul)
+  } else if (nivel >= 80) {
+    // 80% a 95%: Nivel Alto / Crítico Alto (Azul)
     digitalWrite(LED_AZUL_PIN, HIGH);
+  } else if (nivelUtil <= 20) {
+    // <= 20% útil sobre el grifo: Nivel Crítico Bajo (Rojo)
+    digitalWrite(LED_ROJO_PIN, HIGH);
+  } else {
+    // Nivel Normal (Verde)
+    digitalWrite(LED_VERDE_PIN, HIGH);
   }
 }
 
@@ -180,12 +261,16 @@ void setup() {
   Serial.begin(115200);
   delay(1000);
 
+  // Cargar última calibración sincronizada desde flash (si existe)
+  cargarCalibracionLocal();
+
   Serial.println("======================================");
-  Serial.println("  SmartTurril - Hardware Real v1.1   ");
-  Serial.println("  HU-06: Calibración de niveles       ");
+  Serial.println("  SmartTurril - Hardware Real v1.2   ");
+  Serial.println("  Calibración dinámica vía MQTT       ");
   Serial.println("======================================");
   Serial.print("  Vacío  (0%):  >= "); Serial.print(DISTANCIA_VACIO_CM); Serial.println(" cm");
   Serial.print("  Lleno (100%): <= "); Serial.print(DISTANCIA_LLENO_CM); Serial.println(" cm");
+  Serial.print("  Grifo (toma):    "); Serial.print(ALTURA_GRIFO_CM);    Serial.println(" cm");
   Serial.println("======================================");
 
   pinMode(TRIG_PIN, OUTPUT);
@@ -205,6 +290,7 @@ void setup() {
   setupWiFi();
 
   client.setServer(MQTT_BROKER, MQTT_PORT);
+  client.setCallback(onMqttMessage);
   client.setKeepAlive(60);
 
   Serial.println("Sistema listo. Iniciando monitoreo...\n");
@@ -223,9 +309,10 @@ void loop() {
     Serial.println("[SENSOR] Error: No se recibio eco. Verifica el cableado.");
   } else {
     int nivel = calcularNivel(distancia);
+    int nivelUtil = calcularNivelUtil(distancia);
 
-    // Actualizar estado de LEDs físicos
-    actualizarLeds(nivel);
+    // Actualizar estado de LEDs físicos sincronizados con la web
+    actualizarLeds(nivel, nivelUtil);
 
     // ==============================================================
     // HU 5 - Fase 1: Payload con distancia BRUTA en cm
@@ -238,6 +325,8 @@ void loop() {
     Serial.print(distancia, 1);
     Serial.print(" cm | Nivel: ");
     Serial.print(nivel);
+    Serial.print("% | Util: ");
+    Serial.print(nivelUtil);
     Serial.print("% | Payload: ");
     Serial.println(payload);
 
