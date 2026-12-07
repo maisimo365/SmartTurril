@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { leerCalibracionLocal } from '@/lib/calibracion';
 import { CONFIG_TANQUE } from '@/config/tanque';
-const MARGEN_LLENO_CM = 5; // Margen de seguridad superior (punto ciego HC-SR04)
+const MARGEN_LLENO_CM = 3; // Margen de seguridad superior (punto ciego HC-SR04)
 
 export function leerCalibracion() {
   return leerCalibracionLocal();

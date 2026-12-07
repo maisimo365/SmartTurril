@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import mqtt from 'mqtt'
 
 export default function useMQTT() {
@@ -76,5 +76,26 @@ export default function useMQTT() {
     }
   }, [brokerUrl, topic])
 
-  return { nivel, distanciaCm, status }
+  const publicarConfiguracion = useCallback((calibracion) => {
+    const client = clientRef.current
+    if (!client || !client.connected || !calibracion) return false
+
+    const configTopic = topic ? `${topic.replace(/\/nivel$/, '')}/config` : 'smartturril/tanque01/config'
+    const payload = JSON.stringify({
+      distanciaVacio: calibracion.distanciaVacio,
+      distanciaLleno: calibracion.distanciaLleno,
+      alturaGrifo: calibracion.alturaGrifo ?? 0,
+    })
+
+    client.publish(configTopic, payload, { qos: 1, retain: true }, (err) => {
+      if (err) {
+        console.error('[MQTT] Error publicando configuración:', err)
+      } else {
+        console.log('[MQTT] Configuración publicada al ESP32:', payload)
+      }
+    })
+    return true
+  }, [topic])
+
+  return { nivel, distanciaCm, status, publicarConfiguracion }
 }

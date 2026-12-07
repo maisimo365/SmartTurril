@@ -45,17 +45,7 @@ export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion 
   let colorGradienteAguaInicio = '#38bdf8';
   let colorGradienteAguaFin = '#0284c7';
 
-  if (nivelClamped < criticoBajo) {
-    estadoKey = 'critico';
-    estadoTexto = 'Nivel Crítico';
-    colorPrimario = '#ef4444'; // Rojo alarma
-    colorFondoBadge = '#d9363e';
-    colorTextoBadge = '#ffffff';
-    bordeBadge = '1.5px solid #bd2932';
-    shadowBadge = '0 3px 10px rgba(185, 35, 44, 0.28)';
-    colorGradienteAguaInicio = '#f87171';
-    colorGradienteAguaFin = '#dc2626';
-  } else if (nivelClamped > criticoAlto) {
+  if (nivelClamped > criticoAlto) {
     estadoKey = 'alerta';
     estadoTexto = 'Riesgo de Desborde';
     colorPrimario = '#f59e0b'; // Ámbar advertencia
@@ -65,6 +55,16 @@ export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion 
     shadowBadge = '0 3px 10px rgba(166, 103, 13, 0.25)';
     colorGradienteAguaInicio = '#fbbf24';
     colorGradienteAguaFin = '#d97706';
+  } else if (porcentajeUtil < criticoBajo) {
+    estadoKey = 'critico';
+    estadoTexto = 'Nivel Crítico';
+    colorPrimario = '#ef4444'; // Rojo alarma
+    colorFondoBadge = '#d9363e';
+    colorTextoBadge = '#ffffff';
+    bordeBadge = '1.5px solid #bd2932';
+    shadowBadge = '0 3px 10px rgba(185, 35, 44, 0.28)';
+    colorGradienteAguaInicio = '#f87171';
+    colorGradienteAguaFin = '#dc2626';
   }
 
   // Historial de profundidad conectado a Supabase
