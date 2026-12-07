@@ -82,15 +82,23 @@ export default function Home() {
       })
     }
 
-    // 2. Alertas críticas (Telegram + Correo si nivel >= 80%, envío continuo sin cooldown para demostración)
-    const UMBRAL = 80
-    if (nivelEfectivo >= UMBRAL) {
+    // 2. Alertas críticas (Telegram + Correo si nivel >= 80% o < 30%)
+    const UMBRAL_ALTO = 80
+    const UMBRAL_BAJO = 30
+    const tipoAlerta = nivelEfectivo >= UMBRAL_ALTO
+      ? 'alto'
+      : hayLecturaReal && nivelEfectivo < UMBRAL_BAJO
+        ? 'bajo'
+        : null
+
+    if (tipoAlerta) {
+      const umbralUsado = tipoAlerta === 'alto' ? UMBRAL_ALTO : UMBRAL_BAJO
       const COOLDOWN_ALERTA_MS = 0
       if (ahora - ultimaAlertaRef.current >= COOLDOWN_ALERTA_MS) {
         ultimaAlertaRef.current = ahora
         Promise.allSettled([
-          enviarAlertaTelegramWeb(nivelEfectivo, distanciaCm, UMBRAL),
-          enviarAlertaCorreoWeb(nivelEfectivo, distanciaCm, UMBRAL),
+          enviarAlertaTelegramWeb(nivelEfectivo, distanciaCm, umbralUsado, tipoAlerta),
+          enviarAlertaCorreoWeb(nivelEfectivo, distanciaCm, umbralUsado, tipoAlerta),
         ]).then((resultados) => {
           const exitosos = resultados.filter((r) => r.status === 'fulfilled' && r.value?.ok)
           if (exitosos.length > 0) {

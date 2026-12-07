@@ -11,7 +11,8 @@ const EMAIL_TO = process.env.EMAIL_TO || decode('c21hcnR0dXJyaWxtLmFsZXJ0c0BnbWF
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { nivel, distanciaCm, umbral = 80, tanqueId = 'tanque01' } = body;
+    const { nivel, distanciaCm, umbral = 80, tipo = 'alto', tanqueId = 'tanque01' } = body;
+    const esBajo = tipo === 'bajo';
 
     const cleanPass = (SMTP_PASS || '').replace(/\s+/g, '');
 
@@ -28,18 +29,22 @@ export async function POST(request) {
     const mailOptions = {
       from: `"SmartTurril Alertas" <${SMTP_USER}>`,
       to: EMAIL_TO,
-      subject: `🚨 Alerta Crítica: Nivel de Tanque al ${nivel}%`,
-      text: `Atención: El sensor del tanque ${tanqueId} reporta un nivel de ${nivel}% (distancia: ${distanciaCm} cm), superando el límite seguro de ${umbral}%.`,
+      subject: esBajo
+        ? `🚨 Alerta Nivel Bajo: Tanque al ${nivel}%`
+        : `🚨 Alerta Crítica: Nivel de Tanque al ${nivel}%`,
+      text: esBajo
+        ? `Atención: El sensor del tanque ${tanqueId} reporta un nivel bajo de ${nivel}% (distancia: ${distanciaCm} cm), por debajo del mínimo de ${umbral}%.`
+        : `Atención: El sensor del tanque ${tanqueId} reporta un nivel de ${nivel}% (distancia: ${distanciaCm} cm), superando el límite seguro de ${umbral}%.`,
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px; color: #1e293b; max-width: 500px; border: 1px solid #e2e8f0; border-radius: 8px;">
-          <h2 style="color: #dc2626; margin-top: 0;">🚨 Alerta de Nivel de Tanque - SmartTurril</h2>
+          <h2 style="color: #dc2626; margin-top: 0;">${esBajo ? '🚨 Alerta de Nivel Bajo - SmartTurril' : '🚨 Alerta de Nivel de Tanque - SmartTurril'}</h2>
           <p>El sensor en <b>${tanqueId}</b> ha reportado un nivel crítico:</p>
           <div style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 12px; margin: 15px 0;">
             <p style="margin: 4px 0;">💧 <b>Nivel actual:</b> <span style="color: #dc2626; font-size: 1.1em; font-weight: bold;">${nivel}%</span></p>
             <p style="margin: 4px 0;">📏 <b>Distancia medida:</b> ${distanciaCm != null ? distanciaCm : 'N/A'} cm</p>
-            <p style="margin: 4px 0;">⚠️ <b>Umbral seguro:</b> ${umbral}%</p>
+            <p style="margin: 4px 0;">⚠️ <b>${esBajo ? 'Umbral mínimo' : 'Umbral seguro'}:</b> ${umbral}%</p>
           </div>
-          <p style="color: #b91c1c; font-weight: 500;">Por favor revise el llenado para evitar posibles rebalses.</p>
+          <p style="color: #b91c1c; font-weight: 500;">${esBajo ? 'El tanque está por debajo del nivel mínimo recomendado. Considere rellenar.' : 'Por favor revise el llenado para evitar posibles rebalses.'}</p>
         </div>
       `,
     };

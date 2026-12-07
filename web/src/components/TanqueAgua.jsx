@@ -34,27 +34,38 @@ export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion 
   const litrosTotales = redondearLitros((nivelClamped / 100) * capacidadLitros);
   const litrosUtiles = redondearLitros((porcentajeUtil / 100) * (alturaUtilTotal / distanciaVacio) * capacidadLitros);
 
-  // Estados y colores profesionales con insignias nítidas de alto contraste
+  // Estados y colores sincronizados con los 4 LEDs:
+  // Verde = Normal | Azul = Lleno/Alto (>=80%) | Amarillo = Desborde (>95%) | Rojo = Crítico Bajo (<20% útil)
   let estadoKey = 'normal';
   let estadoTexto = 'Nivel Normal';
-  let colorPrimario = '#38bdf8'; // Celeste cian vibrante
-  let colorFondoBadge = '#249447';
+  let colorPrimario = '#22c55e'; // Verde óptimo
+  let colorFondoBadge = '#16a34a';
   let colorTextoBadge = '#ffffff';
-  let bordeBadge = '1.5px solid #1d7d3b';
-  let shadowBadge = '0 3px 9px rgba(22, 120, 55, 0.24)';
-  let colorGradienteAguaInicio = '#38bdf8';
-  let colorGradienteAguaFin = '#0284c7';
+  let bordeBadge = '1.5px solid #15803d';
+  let shadowBadge = '0 3px 9px rgba(22, 163, 74, 0.25)';
+  let colorGradienteAguaInicio = '#4ade80';
+  let colorGradienteAguaFin = '#16a34a';
 
   if (nivelClamped > criticoAlto) {
     estadoKey = 'alerta';
     estadoTexto = 'Riesgo de Desborde';
-    colorPrimario = '#f59e0b'; // Ámbar advertencia
-    colorFondoBadge = '#d88a16';
+    colorPrimario = '#eab308'; // Amarillo sobrante / desborde
+    colorFondoBadge = '#ca8a04';
     colorTextoBadge = '#ffffff';
-    bordeBadge = '1.5px solid #b8730f';
-    shadowBadge = '0 3px 10px rgba(166, 103, 13, 0.25)';
-    colorGradienteAguaInicio = '#fbbf24';
-    colorGradienteAguaFin = '#d97706';
+    bordeBadge = '1.5px solid #a16207';
+    shadowBadge = '0 3px 10px rgba(202, 138, 4, 0.28)';
+    colorGradienteAguaInicio = '#fde047';
+    colorGradienteAguaFin = '#ca8a04';
+  } else if (nivelClamped >= 80) {
+    estadoKey = 'normal';
+    estadoTexto = 'Nivel Alto';
+    colorPrimario = '#0ea5e9'; // Azul nivel lleno / alto
+    colorFondoBadge = '#0284c7';
+    colorTextoBadge = '#ffffff';
+    bordeBadge = '1.5px solid #0369a1';
+    shadowBadge = '0 3px 10px rgba(2, 132, 199, 0.28)';
+    colorGradienteAguaInicio = '#38bdf8';
+    colorGradienteAguaFin = '#0284c7';
   } else if (porcentajeUtil < criticoBajo) {
     estadoKey = 'critico';
     estadoTexto = 'Nivel Crítico';

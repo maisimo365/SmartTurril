@@ -7,11 +7,11 @@
 const int TRIG_PIN = 5;
 const int ECHO_PIN = 18;
 
-// Pines para los 4 LEDs indicadores (Semáforo de nivel)
-const int LED_ROJO_PIN     = 23; // LED Rojo: 0% a 20% (Crítico Bajo)
-const int LED_AMARILLO_PIN = 19; // LED Amarillo: 21% a 45% (Advertencia / Nivel Bajo)
-const int LED_VERDE_PIN    = 22; // LED Verde: 46% a 80% (Nivel Óptimo / Normal)
-const int LED_AZUL_PIN     = 21; // LED Azul: 81% a 100% (Tanque Lleno / Máximo)
+// Pines para los 4 LEDs indicadores (sincronizados con la interfaz web)
+const int LED_ROJO_PIN     = 23; // LED Rojo: Nivel Crítico Bajo (<= 20% útil)
+const int LED_AMARILLO_PIN = 19; // LED Amarillo: Riesgo de Desborde / Sobrante (> 95%)
+const int LED_VERDE_PIN    = 22; // LED Verde: Nivel Normal
+const int LED_AZUL_PIN     = 21; // LED Azul: Nivel Alto / Crítico Alto (80% a 95%)
 
 // 2. Calibración del Tanque — HU-06
 //    Medir con regla desde el sensor hasta la base interior del contenedor.
@@ -234,26 +234,26 @@ int calcularNivelUtil(float distancia) {
   return (int)round(pctUtil);
 }
 
-// Función para controlar los 4 LEDs según el nivel útil sobre el grifo (Semáforo de 4 Estados)
-void actualizarLeds(int nivelUtil) {
+// Función para controlar los 4 LEDs sincronizados con los colores de la web
+void actualizarLeds(int nivel, int nivelUtil) {
   // Apagar todos primero para garantizar que solo uno esté encendido
   digitalWrite(LED_ROJO_PIN, LOW);
   digitalWrite(LED_AMARILLO_PIN, LOW);
   digitalWrite(LED_VERDE_PIN, LOW);
   digitalWrite(LED_AZUL_PIN, LOW);
 
-  if (nivelUtil <= 20) {
-    // 0% a 20% útil sobre el grifo: Crítico Bajo (Rojo)
-    digitalWrite(LED_ROJO_PIN, HIGH);
-  } else if (nivelUtil <= 45) {
-    // 21% a 45% útil: Nivel Bajo / Advertencia (Amarillo)
+  if (nivel > 95) {
+    // > 95%: Riesgo de Desborde / Sobrante (Amarillo)
     digitalWrite(LED_AMARILLO_PIN, HIGH);
-  } else if (nivelUtil <= 80) {
-    // 46% a 80% útil: Nivel Óptimo / Normal (Verde)
-    digitalWrite(LED_VERDE_PIN, HIGH);
-  } else {
-    // 81% a 100% útil: Tanque Lleno / Máximo (Azul)
+  } else if (nivel >= 80) {
+    // 80% a 95%: Nivel Alto / Crítico Alto (Azul)
     digitalWrite(LED_AZUL_PIN, HIGH);
+  } else if (nivelUtil <= 20) {
+    // <= 20% útil sobre el grifo: Nivel Crítico Bajo (Rojo)
+    digitalWrite(LED_ROJO_PIN, HIGH);
+  } else {
+    // Nivel Normal (Verde)
+    digitalWrite(LED_VERDE_PIN, HIGH);
   }
 }
 
@@ -311,8 +311,8 @@ void loop() {
     int nivel = calcularNivel(distancia);
     int nivelUtil = calcularNivelUtil(distancia);
 
-    // Actualizar estado de LEDs físicos según el nivel útil sobre el grifo
-    actualizarLeds(nivelUtil);
+    // Actualizar estado de LEDs físicos sincronizados con la web
+    actualizarLeds(nivel, nivelUtil);
 
     // ==============================================================
     // HU 5 - Fase 1: Payload con distancia BRUTA en cm
