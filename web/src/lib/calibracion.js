@@ -6,6 +6,10 @@ export const CALIBRACION_ID = 'tanque01';
 function validarCalibracion(calibracion) {
   const distanciaVacio = Number(calibracion?.distanciaVacio ?? calibracion?.distancia_vacio);
   const distanciaLleno = Number(calibracion?.distanciaLleno ?? calibracion?.distancia_lleno);
+  const rawGrifo = calibracion?.alturaGrifo ?? calibracion?.altura_grifo;
+  const alturaGrifo = rawGrifo !== undefined && rawGrifo !== null && rawGrifo !== ''
+    ? Number(rawGrifo)
+    : undefined;
 
   if (
     !Number.isFinite(distanciaVacio) ||
@@ -16,7 +20,13 @@ function validarCalibracion(calibracion) {
     throw new Error('La calibración guardada tiene valores inválidos.');
   }
 
-  return { distanciaVacio, distanciaLleno };
+  if (alturaGrifo !== undefined && (!Number.isFinite(alturaGrifo) || alturaGrifo < 0 || alturaGrifo >= distanciaVacio)) {
+    throw new Error('La altura del grifo debe ser mayor o igual a 0 y menor que la altura del tanque.');
+  }
+
+  return alturaGrifo !== undefined
+    ? { distanciaVacio, distanciaLleno, alturaGrifo }
+    : { distanciaVacio, distanciaLleno };
 }
 
 function requireSupabase() {
@@ -57,7 +67,7 @@ async function consultarFilaCalibracion() {
   const client = requireSupabase();
   const { data, error } = await client
     .from('configuracion_tanque')
-    .select('distancia_vacio, distancia_lleno, updated_at')
+    .select('distancia_vacio, distancia_lleno, altura_grifo, updated_at')
     .eq('id', CALIBRACION_ID)
     .maybeSingle();
 
@@ -86,8 +96,9 @@ export async function inicializarCalibracionCompartida() {
       id: CALIBRACION_ID,
       distancia_vacio: local.distanciaVacio,
       distancia_lleno: local.distanciaLleno,
+      ...(local.alturaGrifo !== undefined ? { altura_grifo: local.alturaGrifo } : {}),
     })
-    .select('distancia_vacio, distancia_lleno, updated_at')
+    .select('distancia_vacio, distancia_lleno, altura_grifo, updated_at')
     .single();
 
   if (!error) {
@@ -108,15 +119,20 @@ export async function inicializarCalibracionCompartida() {
 export async function guardarCalibracionCompartida(calibracion) {
   const normalized = validarCalibracion(calibracion);
   const client = requireSupabase();
+  const payload = {
+    id: CALIBRACION_ID,
+    distancia_vacio: normalized.distanciaVacio,
+    distancia_lleno: normalized.distanciaLleno,
+    updated_at: new Date().toISOString(),
+  };
+  if (normalized.alturaGrifo !== undefined) {
+    payload.altura_grifo = normalized.alturaGrifo;
+  }
+
   const { data, error } = await client
     .from('configuracion_tanque')
-    .upsert({
-      id: CALIBRACION_ID,
-      distancia_vacio: normalized.distanciaVacio,
-      distancia_lleno: normalized.distanciaLleno,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'id' })
-    .select('distancia_vacio, distancia_lleno, updated_at')
+    .upsert(payload, { onConflict: 'id' })
+    .select('distancia_vacio, distancia_lleno, altura_grifo, updated_at')
     .single();
 
   if (error) throw error;

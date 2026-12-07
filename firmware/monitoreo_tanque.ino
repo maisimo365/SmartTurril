@@ -17,7 +17,7 @@ const int LED_AZUL_PIN     = 21; // LED Azul: 81% a 100% (Tanque Lleno / Máximo
 //    DISTANCIA_VACIO_CM : distancia (cm) al fondo cuando el tanque está completamente vacío.
 //    DISTANCIA_LLENO_CM : distancia (cm) al agua en el punto de llenado máximo permitido.
 //                         DEBE ser >= 3–5 cm para respetar el punto ciego del HC-SR04.
-const float DISTANCIA_VACIO_CM = 33.0; // ← Fondo real del prototipo vacío (cm)
+const float DISTANCIA_VACIO_CM = 23.0; // ← Fondo real del prototipo vacío (cm)
 const float DISTANCIA_LLENO_CM = 5.0;   // ← Nivel máximo permitido (mín. 3–5 cm desde el sensor)
 
 // ============================================================
@@ -85,8 +85,8 @@ void reconnectMQTT() {
   }
 }
 
-// Función para medir distancia con el sensor HC-SR04
-float medirDistancia() {
+// Función auxiliar: toma una lectura individual con el sensor HC-SR04
+float leerPulsoCm() {
   // Asegurar LOW antes de disparar
   digitalWrite(TRIG_PIN, LOW);
   delayMicroseconds(5);
@@ -105,6 +105,39 @@ float medirDistancia() {
 
   // distancia = (duracion * 0.0343 cm/µs) / 2
   return duracion * 0.0343 / 2.0;
+}
+
+// Función para medir distancia filtrada (mediana de 5 lecturas para evitar saltos de 25-27 cm)
+float medirDistancia() {
+  const int MUESTRAS = 5;
+  float lecturas[MUESTRAS];
+  int validas = 0;
+
+  for (int i = 0; i < MUESTRAS; i++) {
+    float d = leerPulsoCm();
+    if (d > 0) {
+      lecturas[validas++] = d;
+    }
+    delay(30);
+  }
+
+  if (validas == 0) {
+    return -1.0;
+  }
+
+  // Ordenar lecturas válidas (burbuja simple para 5 elementos)
+  for (int i = 0; i < validas - 1; i++) {
+    for (int j = i + 1; j < validas; j++) {
+      if (lecturas[j] < lecturas[i]) {
+        float tmp = lecturas[i];
+        lecturas[i] = lecturas[j];
+        lecturas[j] = tmp;
+      }
+    }
+  }
+
+  // Devolver la mediana
+  return lecturas[validas / 2];
 }
 
 // Función para calcular porcentaje de llenado — HU-06

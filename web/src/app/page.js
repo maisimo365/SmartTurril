@@ -154,6 +154,7 @@ export default function Home() {
           aplicarFilaCompartida({
             distancia_vacio: resultado.calibracion.distanciaVacio,
             distancia_lleno: resultado.calibracion.distanciaLleno,
+            altura_grifo: resultado.calibracion.alturaGrifo,
             updated_at: resultado.updatedAt,
           })
         } else {

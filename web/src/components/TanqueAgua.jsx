@@ -6,7 +6,8 @@ import { CONFIG_TANQUE, UMBRALES_ALERTA } from '@/config/tanque';
 export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion }) {
   const distanciaVacio = calibracion?.distanciaVacio ?? CONFIG_TANQUE.distanciaVacio;
   const distanciaLleno = calibracion?.distanciaLleno ?? CONFIG_TANQUE.distanciaLleno;
-  const { alturaTuboDesdeBase, capacidadLitros = 1000 } = CONFIG_TANQUE;
+  const alturaTuboDesdeBase = calibracion?.alturaGrifo ?? CONFIG_TANQUE.alturaTuboDesdeBase;
+  const { capacidadLitros = 1000 } = CONFIG_TANQUE;
   const { criticoBajo, criticoAlto } = UMBRALES_ALERTA;
 
   // Si recibimos distanciaCm en vivo, calculamos el porcentaje con la calibración activa

@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { leerCalibracionLocal } from '@/lib/calibracion';
+import { CONFIG_TANQUE } from '@/config/tanque';
 const MARGEN_LLENO_CM = 5; // Margen de seguridad superior (punto ciego HC-SR04)
 
 export function leerCalibracion() {
@@ -9,6 +10,7 @@ export function leerCalibracion() {
 
 export default function ModalCalibracion({ abierto, distanciaActual, calibracion, onCerrar, onGuardar }) {
   const [calibracionActual, setCalibracionActual] = useState(null);
+  const [alturaGrifoInput, setAlturaGrifoInput] = useState(String(CONFIG_TANQUE.alturaTuboDesdeBase));
   const [ok, setOk] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [errorGuardar, setErrorGuardar] = useState('');
@@ -16,7 +18,9 @@ export default function ModalCalibracion({ abierto, distanciaActual, calibracion
 
   useEffect(() => {
     if (abierto) {
-      setCalibracionActual(calibracion ?? leerCalibracion());
+      const actual = calibracion ?? leerCalibracion();
+      setCalibracionActual(actual);
+      setAlturaGrifoInput(String(actual?.alturaGrifo ?? CONFIG_TANQUE.alturaTuboDesdeBase));
     }
   }, [abierto, calibracion]);
 
@@ -28,17 +32,58 @@ export default function ModalCalibracion({ abierto, distanciaActual, calibracion
     }
   }
 
-  async function autocalibrarFondo() {
-    if (!distanciaActual || distanciaActual <= MARGEN_LLENO_CM) return;
+  function leerAlturaGrifoValida(distanciaVacioRef) {
+    const val = Number(alturaGrifoInput);
+    if (!Number.isFinite(val) || val < 0) {
+      throw new Error('La altura del grifo debe ser un número mayor o igual a 0 cm.');
+    }
+    if (distanciaVacioRef && val >= distanciaVacioRef) {
+      throw new Error(`La altura del grifo (${val} cm) debe ser menor que el fondo (${distanciaVacioRef} cm).`);
+    }
+    return Math.round(val * 10) / 10;
+  }
 
-    const nueva = {
-      distanciaVacio: Math.round(distanciaActual * 10) / 10,
+  async function guardarSoloGrifo() {
+    const base = calibracionActual ?? {
+      distanciaVacio: CONFIG_TANQUE.distanciaVacio,
       distanciaLleno: MARGEN_LLENO_CM,
     };
 
     setGuardando(true);
     setErrorGuardar('');
     try {
+      const alturaGrifo = leerAlturaGrifoValida(base.distanciaVacio);
+      const nueva = {
+        distanciaVacio: base.distanciaVacio,
+        distanciaLleno: base.distanciaLleno,
+        alturaGrifo,
+      };
+      await onGuardar(nueva);
+      setCalibracionActual(nueva);
+      setOk(true);
+      setTimeout(onCerrar, 700);
+    } catch (error) {
+      console.error('No se pudo sincronizar la altura del grifo:', error);
+      const mensaje = error instanceof Error ? error.message : 'Comprueba la conexión e inténtalo de nuevo.';
+      setErrorGuardar(`No se pudo guardar en la base de datos. ${mensaje}`);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function autocalibrarFondo() {
+    if (!distanciaActual || distanciaActual <= MARGEN_LLENO_CM) return;
+
+    const distanciaVacio = Math.round(distanciaActual * 10) / 10;
+    setGuardando(true);
+    setErrorGuardar('');
+    try {
+      const alturaGrifo = leerAlturaGrifoValida(distanciaVacio);
+      const nueva = {
+        distanciaVacio,
+        distanciaLleno: MARGEN_LLENO_CM,
+        alturaGrifo,
+      };
       await onGuardar(nueva);
       setCalibracionActual(nueva);
       setOk(true);
@@ -111,11 +156,45 @@ export default function ModalCalibracion({ abierto, distanciaActual, calibracion
           </div>
         </div>
 
+        {/* Configuración de altura del grifo / toma de salida */}
+        <div style={s.grifoBox}>
+          <label htmlFor="altura-grifo-input" style={s.grifoLabel}>
+            Altura del grifo / toma de salida (cm desde el fondo):
+          </label>
+          <div style={s.grifoRow}>
+            <input
+              id="altura-grifo-input"
+              type="number"
+              min="0"
+              step="0.5"
+              value={alturaGrifoInput}
+              onChange={(e) => setAlturaGrifoInput(e.target.value)}
+              style={s.grifoInput}
+              disabled={guardando}
+            />
+            <button
+              type="button"
+              onClick={guardarSoloGrifo}
+              disabled={guardando || ok}
+              style={{
+                ...s.btnGrifo,
+                ...(guardando ? s.btnDisabled : {}),
+              }}
+            >
+              {guardando ? 'Guardando...' : 'Guardar Grifo'}
+            </button>
+          </div>
+          <span style={s.grifoHint}>
+            Define a cuántos cm de la base está el grifo para calcular el nivel y volumen útil real.
+          </span>
+        </div>
+
         {/* Estado actual configurado */}
         {calibracionActual && (
           <div style={s.calibracionGuardada}>
-            <span>Fondo guardado: <strong>{calibracionActual.distanciaVacio} cm</strong></span>
-            <span>Lleno seguro: <strong>{calibracionActual.distanciaLleno} cm</strong></span>
+            <span>Fondo: <strong>{calibracionActual.distanciaVacio} cm</strong></span>
+            <span>Lleno: <strong>{calibracionActual.distanciaLleno} cm</strong></span>
+            <span>Grifo: <strong>{calibracionActual.alturaGrifo ?? CONFIG_TANQUE.alturaTuboDesdeBase} cm</strong></span>
           </div>
         )}
         {errorGuardar && <p role="alert" style={s.errorGuardar}>{errorGuardar}</p>}
@@ -187,6 +266,12 @@ const s = {
   footer: { display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '6px' },
   btnCancelar: { padding: '9px 18px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#475569', fontWeight: '600', cursor: 'pointer', fontSize: '0.875rem' },
   btnCapturar: { padding: '9px 20px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)', color: '#fff', fontWeight: '700', cursor: 'pointer', fontSize: '0.875rem', transition: 'background-color 0.2s', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(2, 132, 199, 0.35)' },
+  grifoBox: { backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '8px' },
+  grifoLabel: { fontSize: '0.82rem', fontWeight: '600', color: '#1e293b' },
+  grifoRow: { display: 'flex', gap: '8px', alignItems: 'center' },
+  grifoInput: { flex: 1, padding: '8px 10px', borderRadius: '8px', border: '1.5px solid #94a3b8', fontSize: '0.9rem', fontWeight: '600', color: '#0f172a', backgroundColor: '#ffffff', outline: 'none' },
+  btnGrifo: { padding: '8px 14px', borderRadius: '8px', border: '1px solid #0284c7', backgroundColor: '#e0f2fe', color: '#0369a1', fontWeight: '700', cursor: 'pointer', fontSize: '0.82rem', whiteSpace: 'nowrap' },
+  grifoHint: { fontSize: '0.75rem', color: '#64748b', lineHeight: '1.35' },
   btnContent: { display: 'flex', alignItems: 'center', gap: '6px' },
   btnDisabled: { backgroundColor: '#94a3b8', background: '#94a3b8', cursor: 'not-allowed' },
   btnOk: { backgroundColor: '#10b981', background: '#10b981', cursor: 'default' },
