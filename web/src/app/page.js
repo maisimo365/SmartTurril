@@ -155,6 +155,7 @@ export default function Home() {
             distancia_vacio: resultado.calibracion.distanciaVacio,
             distancia_lleno: resultado.calibracion.distanciaLleno,
             altura_grifo: resultado.calibracion.alturaGrifo,
+            capacidad_litros: resultado.calibracion.capacidadLitros,
             updated_at: resultado.updatedAt,
           })
         } else {

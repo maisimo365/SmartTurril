@@ -10,6 +10,10 @@ function validarCalibracion(calibracion) {
   const alturaGrifo = rawGrifo !== undefined && rawGrifo !== null && rawGrifo !== ''
     ? Number(rawGrifo)
     : undefined;
+  const rawCapacidad = calibracion?.capacidadLitros ?? calibracion?.capacidad_litros;
+  const capacidadLitros = rawCapacidad !== undefined && rawCapacidad !== null && rawCapacidad !== ''
+    ? Number(rawCapacidad)
+    : undefined;
 
   if (
     !Number.isFinite(distanciaVacio) ||
@@ -24,9 +28,14 @@ function validarCalibracion(calibracion) {
     throw new Error('La altura del grifo debe ser mayor o igual a 0 y menor que la altura del tanque.');
   }
 
-  return alturaGrifo !== undefined
-    ? { distanciaVacio, distanciaLleno, alturaGrifo }
-    : { distanciaVacio, distanciaLleno };
+  if (capacidadLitros !== undefined && (!Number.isFinite(capacidadLitros) || capacidadLitros <= 0)) {
+    throw new Error('La capacidad en litros debe ser mayor a 0.');
+  }
+
+  const resultado = { distanciaVacio, distanciaLleno };
+  if (alturaGrifo !== undefined) resultado.alturaGrifo = alturaGrifo;
+  if (capacidadLitros !== undefined) resultado.capacidadLitros = capacidadLitros;
+  return resultado;
 }
 
 function requireSupabase() {
@@ -67,7 +76,7 @@ async function consultarFilaCalibracion() {
   const client = requireSupabase();
   const { data, error } = await client
     .from('configuracion_tanque')
-    .select('distancia_vacio, distancia_lleno, altura_grifo, updated_at')
+    .select('distancia_vacio, distancia_lleno, altura_grifo, capacidad_litros, updated_at')
     .eq('id', CALIBRACION_ID)
     .maybeSingle();
 
@@ -97,8 +106,9 @@ export async function inicializarCalibracionCompartida() {
       distancia_vacio: local.distanciaVacio,
       distancia_lleno: local.distanciaLleno,
       ...(local.alturaGrifo !== undefined ? { altura_grifo: local.alturaGrifo } : {}),
+      ...(local.capacidadLitros !== undefined ? { capacidad_litros: local.capacidadLitros } : {}),
     })
-    .select('distancia_vacio, distancia_lleno, altura_grifo, updated_at')
+    .select('distancia_vacio, distancia_lleno, altura_grifo, capacidad_litros, updated_at')
     .single();
 
   if (!error) {
@@ -128,11 +138,14 @@ export async function guardarCalibracionCompartida(calibracion) {
   if (normalized.alturaGrifo !== undefined) {
     payload.altura_grifo = normalized.alturaGrifo;
   }
+  if (normalized.capacidadLitros !== undefined) {
+    payload.capacidad_litros = normalized.capacidadLitros;
+  }
 
   const { data, error } = await client
     .from('configuracion_tanque')
     .upsert(payload, { onConflict: 'id' })
-    .select('distancia_vacio, distancia_lleno, altura_grifo, updated_at')
+    .select('distancia_vacio, distancia_lleno, altura_grifo, capacidad_litros, updated_at')
     .single();
 
   if (error) throw error;

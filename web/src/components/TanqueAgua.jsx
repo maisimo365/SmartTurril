@@ -7,7 +7,7 @@ export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion 
   const distanciaVacio = calibracion?.distanciaVacio ?? CONFIG_TANQUE.distanciaVacio;
   const distanciaLleno = calibracion?.distanciaLleno ?? CONFIG_TANQUE.distanciaLleno;
   const alturaTuboDesdeBase = calibracion?.alturaGrifo ?? CONFIG_TANQUE.alturaTuboDesdeBase;
-  const { capacidadLitros = 1000 } = CONFIG_TANQUE;
+  const capacidadLitros = calibracion?.capacidadLitros ?? CONFIG_TANQUE.capacidadLitros ?? 1000;
   const { criticoBajo, criticoAlto } = UMBRALES_ALERTA;
 
   // Si recibimos distanciaCm en vivo, calculamos el porcentaje con la calibración activa
@@ -29,9 +29,10 @@ export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion 
     ? Math.min(100, Math.max(0, ((alturaAguaDesdeBase - alturaTuboDesdeBase) / alturaUtilTotal) * 100))
     : 0;
 
-  // Cálculo de volumen en litros
-  const litrosTotales = Math.round((nivelClamped / 100) * capacidadLitros);
-  const litrosUtiles = Math.round((porcentajeUtil / 100) * (alturaUtilTotal / distanciaVacio) * capacidadLitros);
+  // Cálculo de volumen en litros (1 decimal si el tanque es pequeño < 20 L)
+  const redondearLitros = (v) => (capacidadLitros < 20 ? Math.round(v * 10) / 10 : Math.round(v));
+  const litrosTotales = redondearLitros((nivelClamped / 100) * capacidadLitros);
+  const litrosUtiles = redondearLitros((porcentajeUtil / 100) * (alturaUtilTotal / distanciaVacio) * capacidadLitros);
 
   // Estados y colores profesionales con insignias nítidas de alto contraste
   let estadoKey = 'normal';

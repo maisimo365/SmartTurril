@@ -11,6 +11,7 @@ export function leerCalibracion() {
 export default function ModalCalibracion({ abierto, distanciaActual, calibracion, onCerrar, onGuardar }) {
   const [calibracionActual, setCalibracionActual] = useState(null);
   const [alturaGrifoInput, setAlturaGrifoInput] = useState(String(CONFIG_TANQUE.alturaTuboDesdeBase));
+  const [capacidadInput, setCapacidadInput] = useState(String(CONFIG_TANQUE.capacidadLitros));
   const [ok, setOk] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [errorGuardar, setErrorGuardar] = useState('');
@@ -21,6 +22,7 @@ export default function ModalCalibracion({ abierto, distanciaActual, calibracion
       const actual = calibracion ?? leerCalibracion();
       setCalibracionActual(actual);
       setAlturaGrifoInput(String(actual?.alturaGrifo ?? CONFIG_TANQUE.alturaTuboDesdeBase));
+      setCapacidadInput(String(actual?.capacidadLitros ?? CONFIG_TANQUE.capacidadLitros));
     }
   }, [abierto, calibracion]);
 
@@ -32,18 +34,27 @@ export default function ModalCalibracion({ abierto, distanciaActual, calibracion
     }
   }
 
-  function leerAlturaGrifoValida(distanciaVacioRef) {
-    const val = Number(alturaGrifoInput);
-    if (!Number.isFinite(val) || val < 0) {
+  function leerParametrosValidos(distanciaVacioRef) {
+    const grifo = Number(alturaGrifoInput);
+    if (!Number.isFinite(grifo) || grifo < 0) {
       throw new Error('La altura del grifo debe ser un número mayor o igual a 0 cm.');
     }
-    if (distanciaVacioRef && val >= distanciaVacioRef) {
-      throw new Error(`La altura del grifo (${val} cm) debe ser menor que el fondo (${distanciaVacioRef} cm).`);
+    if (distanciaVacioRef && grifo >= distanciaVacioRef) {
+      throw new Error(`La altura del grifo (${grifo} cm) debe ser menor que el fondo (${distanciaVacioRef} cm).`);
     }
-    return Math.round(val * 10) / 10;
+
+    const capacidad = Number(capacidadInput);
+    if (!Number.isFinite(capacidad) || capacidad <= 0) {
+      throw new Error('La capacidad en litros debe ser un número mayor a 0.');
+    }
+
+    return {
+      alturaGrifo: Math.round(grifo * 10) / 10,
+      capacidadLitros: Math.round(capacidad * 10) / 10,
+    };
   }
 
-  async function guardarSoloGrifo() {
+  async function guardarParametros() {
     const base = calibracionActual ?? {
       distanciaVacio: CONFIG_TANQUE.distanciaVacio,
       distanciaLleno: MARGEN_LLENO_CM,
@@ -52,18 +63,19 @@ export default function ModalCalibracion({ abierto, distanciaActual, calibracion
     setGuardando(true);
     setErrorGuardar('');
     try {
-      const alturaGrifo = leerAlturaGrifoValida(base.distanciaVacio);
+      const { alturaGrifo, capacidadLitros } = leerParametrosValidos(base.distanciaVacio);
       const nueva = {
         distanciaVacio: base.distanciaVacio,
         distanciaLleno: base.distanciaLleno,
         alturaGrifo,
+        capacidadLitros,
       };
       await onGuardar(nueva);
       setCalibracionActual(nueva);
       setOk(true);
       setTimeout(onCerrar, 700);
     } catch (error) {
-      console.error('No se pudo sincronizar la altura del grifo:', error);
+      console.error('No se pudieron sincronizar los parámetros:', error);
       const mensaje = error instanceof Error ? error.message : 'Comprueba la conexión e inténtalo de nuevo.';
       setErrorGuardar(`No se pudo guardar en la base de datos. ${mensaje}`);
     } finally {
@@ -78,11 +90,12 @@ export default function ModalCalibracion({ abierto, distanciaActual, calibracion
     setGuardando(true);
     setErrorGuardar('');
     try {
-      const alturaGrifo = leerAlturaGrifoValida(distanciaVacio);
+      const { alturaGrifo, capacidadLitros } = leerParametrosValidos(distanciaVacio);
       const nueva = {
         distanciaVacio,
         distanciaLleno: MARGEN_LLENO_CM,
         alturaGrifo,
+        capacidadLitros,
       };
       await onGuardar(nueva);
       setCalibracionActual(nueva);
@@ -156,45 +169,64 @@ export default function ModalCalibracion({ abierto, distanciaActual, calibracion
           </div>
         </div>
 
-        {/* Configuración de altura del grifo / toma de salida */}
+        {/* Configuración de altura del grifo y capacidad aproximada en litros */}
         <div style={s.grifoBox}>
-          <label htmlFor="altura-grifo-input" style={s.grifoLabel}>
-            Altura del grifo / toma de salida (cm desde el fondo):
-          </label>
+          <div style={s.inputsGrid}>
+            <div style={s.inputCol}>
+              <label htmlFor="altura-grifo-input" style={s.grifoLabel}>
+                Altura del grifo (cm desde fondo)
+              </label>
+              <input
+                id="altura-grifo-input"
+                type="number"
+                min="0"
+                step="0.5"
+                value={alturaGrifoInput}
+                onChange={(e) => setAlturaGrifoInput(e.target.value)}
+                style={s.grifoInput}
+                disabled={guardando}
+              />
+            </div>
+            <div style={s.inputCol}>
+              <label htmlFor="capacidad-litros-input" style={s.grifoLabel}>
+                Capacidad aprox. (Litros)
+              </label>
+              <input
+                id="capacidad-litros-input"
+                type="number"
+                min="0.5"
+                step="0.5"
+                value={capacidadInput}
+                onChange={(e) => setCapacidadInput(e.target.value)}
+                style={s.grifoInput}
+                disabled={guardando}
+              />
+            </div>
+          </div>
           <div style={s.grifoRow}>
-            <input
-              id="altura-grifo-input"
-              type="number"
-              min="0"
-              step="0.5"
-              value={alturaGrifoInput}
-              onChange={(e) => setAlturaGrifoInput(e.target.value)}
-              style={s.grifoInput}
-              disabled={guardando}
-            />
+            <span style={s.grifoHint}>
+              Ajusta el grifo y la capacidad real sin perder tu fondo calibrado.
+            </span>
             <button
               type="button"
-              onClick={guardarSoloGrifo}
+              onClick={guardarParametros}
               disabled={guardando || ok}
               style={{
                 ...s.btnGrifo,
                 ...(guardando ? s.btnDisabled : {}),
               }}
             >
-              {guardando ? 'Guardando...' : 'Guardar Grifo'}
+              {guardando ? 'Guardando...' : 'Guardar Parámetros'}
             </button>
           </div>
-          <span style={s.grifoHint}>
-            Define a cuántos cm de la base está el grifo para calcular el nivel y volumen útil real.
-          </span>
         </div>
 
         {/* Estado actual configurado */}
         {calibracionActual && (
           <div style={s.calibracionGuardada}>
             <span>Fondo: <strong>{calibracionActual.distanciaVacio} cm</strong></span>
-            <span>Lleno: <strong>{calibracionActual.distanciaLleno} cm</strong></span>
             <span>Grifo: <strong>{calibracionActual.alturaGrifo ?? CONFIG_TANQUE.alturaTuboDesdeBase} cm</strong></span>
+            <span>Capacidad: <strong>{calibracionActual.capacidadLitros ?? CONFIG_TANQUE.capacidadLitros} L</strong></span>
           </div>
         )}
         {errorGuardar && <p role="alert" style={s.errorGuardar}>{errorGuardar}</p>}
@@ -266,10 +298,12 @@ const s = {
   footer: { display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '6px' },
   btnCancelar: { padding: '9px 18px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#475569', fontWeight: '600', cursor: 'pointer', fontSize: '0.875rem' },
   btnCapturar: { padding: '9px 20px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)', color: '#fff', fontWeight: '700', cursor: 'pointer', fontSize: '0.875rem', transition: 'background-color 0.2s', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(2, 132, 199, 0.35)' },
-  grifoBox: { backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '8px' },
-  grifoLabel: { fontSize: '0.82rem', fontWeight: '600', color: '#1e293b' },
-  grifoRow: { display: 'flex', gap: '8px', alignItems: 'center' },
-  grifoInput: { flex: 1, padding: '8px 10px', borderRadius: '8px', border: '1.5px solid #94a3b8', fontSize: '0.9rem', fontWeight: '600', color: '#0f172a', backgroundColor: '#ffffff', outline: 'none' },
+  grifoBox: { backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '10px' },
+  inputsGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' },
+  inputCol: { display: 'flex', flexDirection: 'column', gap: '5px' },
+  grifoLabel: { fontSize: '0.78rem', fontWeight: '600', color: '#1e293b' },
+  grifoRow: { display: 'flex', gap: '10px', alignItems: 'center', justifyContent: 'space-between' },
+  grifoInput: { width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1.5px solid #94a3b8', fontSize: '0.9rem', fontWeight: '600', color: '#0f172a', backgroundColor: '#ffffff', outline: 'none', boxSizing: 'border-box' },
   btnGrifo: { padding: '8px 14px', borderRadius: '8px', border: '1px solid #0284c7', backgroundColor: '#e0f2fe', color: '#0369a1', fontWeight: '700', cursor: 'pointer', fontSize: '0.82rem', whiteSpace: 'nowrap' },
   grifoHint: { fontSize: '0.75rem', color: '#64748b', lineHeight: '1.35' },
   btnContent: { display: 'flex', alignItems: 'center', gap: '6px' },
