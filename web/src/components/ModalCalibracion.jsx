@@ -12,7 +12,7 @@ function IlustracionCalibracion({ distanciaActual, fondoGuardado }) {
   const lecturaTexto = distanciaActual != null ? `${distanciaActual.toFixed(1)} cm` : `${fondoGuardado} cm`;
   return (
     <div style={s.ilustracionBox}>
-      <svg viewBox="0 0 280 112" style={s.ilustracionSvg} role="img" aria-label="Diagrama de medición del fondo del tanque vacío">
+      <svg viewBox="0 0 280 112" style={s.ilustracionSvg} className="smartturril-modal-ilustracion-svg" role="img" aria-label="Diagrama de medición del fondo del tanque vacío">
         <defs>
           <linearGradient id="modalTankGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#1e293b" />
@@ -60,7 +60,7 @@ function IlustracionGrifo({ alturaGrifo }) {
   const grifoTexto = Number.isFinite(grifoNum) && grifoNum >= 0 ? `${grifoNum} cm` : '0 cm';
   return (
     <div style={s.ilustracionBox}>
-      <svg viewBox="0 0 280 112" style={s.ilustracionSvg} role="img" aria-label="Diagrama de altura del grifo desde la base del tanque">
+      <svg viewBox="0 0 280 112" style={s.ilustracionSvg} className="smartturril-modal-ilustracion-svg" role="img" aria-label="Diagrama de altura del grifo desde la base del tanque">
         {/* Suelo */}
         <line x1="22" y1="98" x2="156" y2="98" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" />
         {/* Tanque parte inferior */}
@@ -98,7 +98,7 @@ function IlustracionCapacidad({ capacidadLitros }) {
   const capTexto = Number.isFinite(capNum) && capNum > 0 ? `${capNum} L` : `${CONFIG_TANQUE.capacidadLitros} L`;
   return (
     <div style={s.ilustracionBox}>
-      <svg viewBox="0 0 280 112" style={s.ilustracionSvg} role="img" aria-label="Diagrama de capacidad total del tanque en litros">
+      <svg viewBox="0 0 280 112" style={s.ilustracionSvg} className="smartturril-modal-ilustracion-svg" role="img" aria-label="Diagrama de capacidad total del tanque en litros">
         {/* Suelo */}
         <line x1="24" y1="98" x2="152" y2="98" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" />
         {/* Tanque lleno */}
@@ -654,6 +654,9 @@ export default function ModalCalibracion({ abierto, distanciaActual, calibracion
               gap: 12px !important;
               border-radius: 14px !important;
             }
+            .smartturril-modal-ilustracion-svg {
+              max-height: 165px !important;
+            }
             .smartturril-modal-valor-live {
               font-size: 1.12rem !important;
             }
@@ -704,15 +707,15 @@ const s = {
     borderRadius: '18px',
     boxShadow: '0 24px 56px rgba(10, 32, 60, 0.35), 0 0 24px rgba(56, 189, 248, 0.22)',
     width: '100%',
-    maxWidth: '470px',
+    maxWidth: '580px',
     maxHeight: 'calc(100dvh - 24px)',
     overflowY: 'auto',
     overscrollBehavior: 'contain',
     touchAction: 'pan-y',
-    padding: '22px 24px',
+    padding: '24px 28px',
     display: 'flex',
     flexDirection: 'column',
-    gap: '13px',
+    gap: '14px',
     border: '2px solid transparent',
     color: '#0f172a',
     boxSizing: 'border-box',
@@ -830,8 +833,8 @@ const s = {
     width: '100%',
     background: 'linear-gradient(180deg, #f8fbff 0%, #e6f4fe 100%)',
     border: '1px solid #bae6fd',
-    borderRadius: '12px',
-    padding: '8px 10px',
+    borderRadius: '14px',
+    padding: '14px 16px',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
@@ -839,7 +842,7 @@ const s = {
   ilustracionSvg: {
     width: '100%',
     height: 'auto',
-    maxHeight: '118px',
+    maxHeight: '215px',
   },
   panelLectura: {
     background: 'linear-gradient(180deg, #f8fafc 0%, #f0f9ff 100%)',
