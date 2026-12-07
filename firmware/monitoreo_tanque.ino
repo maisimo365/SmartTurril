@@ -8,7 +8,7 @@ const int TRIG_PIN = 5;
 const int ECHO_PIN = 18;
 
 // Pines para los 4 LEDs indicadores (sincronizados con la interfaz web)
-const int LED_ROJO_PIN     = 23; // LED Rojo: Nivel Crítico Bajo (<= 20% útil)
+const int LED_ROJO_PIN     = 23; // LED Rojo: Nivel Crítico Bajo (<= 5% útil sobre el grifo)
 const int LED_AMARILLO_PIN = 19; // LED Amarillo: Riesgo de Desborde / Sobrante (> 95%)
 const int LED_VERDE_PIN    = 22; // LED Verde: Nivel Normal
 const int LED_AZUL_PIN     = 21; // LED Azul: Nivel Alto / Crítico Alto (80% a 95%)
@@ -248,8 +248,8 @@ void actualizarLeds(int nivel, int nivelUtil) {
   } else if (nivel >= 80) {
     // 80% a 95%: Nivel Alto / Crítico Alto (Azul)
     digitalWrite(LED_AZUL_PIN, HIGH);
-  } else if (nivelUtil <= 20) {
-    // <= 20% útil sobre el grifo: Nivel Crítico Bajo (Rojo)
+  } else if (nivelUtil <= 5) {
+    // <= 5% útil sobre el grifo: Nivel Crítico Bajo (Rojo)
     digitalWrite(LED_ROJO_PIN, HIGH);
   } else {
     // Nivel Normal (Verde)
