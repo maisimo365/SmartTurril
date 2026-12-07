@@ -9,7 +9,7 @@ import { CONFIG_TANQUE } from '@/config/tanque'
 import { registrarLecturaSupabase, enviarAlertaTelegramWeb, enviarAlertaCorreoWeb } from '@/lib/servicioAlertas'
 
 export default function Home() {
-  const { nivel, distanciaCm, status } = useMQTT()
+  const { nivel, distanciaCm, status, publicarConfiguracion } = useMQTT()
   const [modalAbierto, setModalAbierto] = useState(false)
   const [calibracion, setCalibracion] = useState(null)
   const [errorSincronizacion, setErrorSincronizacion] = useState(
@@ -182,11 +182,13 @@ export default function Home() {
     if (!supabase) {
       guardarCalibracionLocal(nueva)
       setCalibracion(nueva)
+      publicarConfiguracion(nueva)
       setErrorSincronizacion('Guardado de forma local (Supabase no está configurado para sincronizar).')
       return
     }
     const resultado = await guardarCalibracionCompartida(nueva)
     setCalibracion(resultado.calibracion)
+    publicarConfiguracion(resultado.calibracion)
     setErrorSincronizacion('')
   }
 
