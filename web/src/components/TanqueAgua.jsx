@@ -29,6 +29,13 @@ export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion 
     ? Math.min(100, Math.max(0, ((alturaAguaDesdeBase - alturaTuboDesdeBase) / alturaUtilTotal) * 100))
     : 0;
 
+  // Umbral crítico real calculado sobre el grifo (5% útil sobre la toma de agua)
+  const UMBRAL_UTIL_CRITICO = 5;
+  const alturaCriticaDesdeBase = Math.min(distanciaVacio, alturaTuboDesdeBase + alturaUtilTotal * (UMBRAL_UTIL_CRITICO / 100));
+  const nivelCriticoTotalPct = distanciaVacio > distanciaLleno
+    ? Math.max(0, Math.min(100, Math.round((alturaCriticaDesdeBase / (distanciaVacio - distanciaLleno)) * 100)))
+    : criticoBajo;
+
   // Cálculo de volumen en litros (1 decimal si el tanque es pequeño < 20 L)
   const redondearLitros = (v) => (capacidadLitros < 20 ? Math.round(v * 10) / 10 : Math.round(v));
   const litrosTotales = redondearLitros((nivelClamped / 100) * capacidadLitros);
@@ -66,7 +73,7 @@ export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion 
     shadowBadge = '0 3px 10px rgba(2, 132, 199, 0.28)';
     colorGradienteAguaInicio = '#38bdf8';
     colorGradienteAguaFin = '#0284c7';
-  } else if (porcentajeUtil < criticoBajo) {
+  } else if (porcentajeUtil <= UMBRAL_UTIL_CRITICO) {
     estadoKey = 'critico';
     estadoTexto = 'Nivel Crítico';
     colorPrimario = '#ef4444'; // Rojo alarma
@@ -611,7 +618,7 @@ export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion 
           <div style={styles.resumenDivisor} />
           <div style={styles.resumenItem}>
             <span style={styles.resumenLabel}>Volumen Útil</span>
-            <span style={{ ...styles.resumenValor, color: porcentajeUtil < 20 ? '#dc2626' : '#0284c7' }}>
+            <span style={{ ...styles.resumenValor, color: porcentajeUtil <= UMBRAL_UTIL_CRITICO ? '#dc2626' : '#0284c7' }}>
               {litrosUtiles.toLocaleString()} <span style={styles.resumenUnidad}>L</span>
             </span>
           </div>
@@ -669,7 +676,7 @@ export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion 
               <span style={styles.tarjetaUnidad}>%</span>
             </div>
             <div style={styles.tarjetaBarraFondo}>
-              <div style={{ ...styles.tarjetaBarraProgreso, width: `${porcentajeUtil}%`, backgroundColor: porcentajeUtil < 20 ? '#f87171' : '#34d399' }} />
+              <div style={{ ...styles.tarjetaBarraProgreso, width: `${porcentajeUtil}%`, backgroundColor: porcentajeUtil <= UMBRAL_UTIL_CRITICO ? '#f87171' : '#34d399' }} />
             </div>
             <span style={styles.tarjetaSubinfo}>Sobre toma de agua ({alturaTuboDesdeBase} cm)</span>
           </div>
@@ -777,12 +784,12 @@ export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion 
               <text x="32" y="104" textAnchor="end" fill="#64748b" fontSize="10" fontWeight="700">0%</text>
               <line x1="38" y1="100" x2="500" y2="100" stroke="#e2e8f0" strokeWidth="1" strokeDasharray="3 3" />
 
-              {/* Guía de Alerta Crítica (Línea roja discontinua a 20%) */}
+              {/* Guía de Alerta Crítica real considerando altura del grifo */}
               <line
                 x1="38"
-                y1={120 - (criticoBajo / 100) * 100 - 10}
+                y1={120 - (nivelCriticoTotalPct / 100) * 100 - 10}
                 x2="500"
-                y2={120 - (criticoBajo / 100) * 100 - 10}
+                y2={120 - (nivelCriticoTotalPct / 100) * 100 - 10}
                 stroke="#ef4444"
                 strokeWidth="1.2"
                 strokeDasharray="4 4"
@@ -819,7 +826,7 @@ export default function TanqueAgua({ nivel = 0, distanciaCm = null, calibracion 
             </div>
             <div style={styles.leyendaItem}>
               <span style={{ ...styles.leyendaDot, backgroundColor: '#f87171' }} />
-              <span>Umbral Crítico: <strong>{criticoBajo}%</strong></span>
+              <span>Umbral Crítico: <strong>{nivelCriticoTotalPct}%</strong></span>
             </div>
             <div style={styles.leyendaItem}>
               <span style={{ ...styles.leyendaDot, backgroundColor: '#fbbf24' }} />
