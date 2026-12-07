@@ -70,8 +70,9 @@ export default function Home() {
       }
     }
 
-    // 1. Guardar en Supabase cada 30 segundos
-    if (ahora - ultimoGuardadoRef.current >= 30000) {
+    // 1. Guardar en Supabase cada 30 segundos (solo cuando ya llegó una lectura real)
+    const hayLecturaReal = distanciaCm !== null || nivel > 0
+    if (hayLecturaReal && ahora - ultimoGuardadoRef.current >= 30000) {
       ultimoGuardadoRef.current = ahora
       registrarLecturaSupabase(distanciaCm, nivelEfectivo).then((res) => {
         if (res.ok) {

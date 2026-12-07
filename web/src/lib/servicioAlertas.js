@@ -91,6 +91,8 @@ export async function registrarLecturaSupabase(distanciaCm, nivel, tanqueId = 't
     return { ok: false, error: 'Supabase no inicializado' };
   }
 
+  const nivelEntero = typeof nivel === 'number' && Number.isFinite(nivel) ? Math.round(nivel) : 0;
+
   try {
     const { data, error } = await supabase
       .from('lecturas_tanque')
@@ -98,7 +100,7 @@ export async function registrarLecturaSupabase(distanciaCm, nivel, tanqueId = 't
         {
           tanque_id: tanqueId,
           distancia_cm: distanciaCm != null ? Math.round(distanciaCm * 10) / 10 : 0,
-          nivel: typeof nivel === 'number' ? nivel : 0,
+          nivel: nivelEntero,
         },
       ])
       .select();
@@ -108,7 +110,7 @@ export async function registrarLecturaSupabase(distanciaCm, nivel, tanqueId = 't
       return { ok: false, error: error.message };
     }
 
-    console.log(`💾 [Alertas Web] Guardado en Supabase -> Tanque: ${tanqueId} | Nivel: ${nivel}% | Distancia: ${distanciaCm} cm`);
+    console.log(`💾 [Alertas Web] Guardado en Supabase -> Tanque: ${tanqueId} | Nivel: ${nivelEntero}% | Distancia: ${distanciaCm} cm`);
     return { ok: true, data };
   } catch (err) {
     console.error('❌ [Alertas Web] Excepción al guardar en Supabase:', err);
